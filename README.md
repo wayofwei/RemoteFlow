@@ -27,6 +27,8 @@ Windows 端同一个 `RemoteFlow.exe` 既能当被控端也能当控制端；And
 | `android/` | Android 端完整 Kotlin 源码（纯系统 API，零第三方依赖，自带 Gradle Wrapper） |
 | `docs/协议与架构.md` | 协议 v2 规范：帧格式、消息类型、挑战应答握手与 AES-GCM 加密信封、会话流程、输入映射、安全说明 |
 | `docs/评审报告.md` | 对照 RustDesk / scrcpy / Sunshine / Android 官方文档的评审报告：P0/P1/P2 问题清单、已改与未改项、回归结果、路线图 |
+| `docs/公网部署中继.md` | 跨网络使用（两台手机在不同局域网）时如何让中继有公网入口：云服务器 / 家用宽带端口映射 / Tailscale 虚拟局域网 |
+| `relay/remoteflow-relay.service` | Linux 云服务器上把中继注册为 systemd 常驻服务的单元文件 |
 | `tools/smoke_test.py` | Windows 被控端 + 中继的端到端自测脚本（19 项检查，协议 v2 加密，一条命令跑完） |
 | `tools/security_test.py` | 协议 v2 安全自测（9 项：密文篡改检测、连续 5 次错密码锁定） |
 | `README.md` | 本文件 |
@@ -50,6 +52,7 @@ python relay/relay_server.py --port 9800
 - 监听地址/端口可改：`--host 0.0.0.0 --port 9800`。
 - 想跨公网用，云服务器安全组 / 防火墙要**放行 TCP 9800**；v2 下画面、键鼠、心跳全部端到端加密，中继只转发密文、看不到密码和画面；但中继链路本身没有 TLS（连接码可被旁观），公网部署仍建议套 VPN / TLS 隧道，或先用 frp/ZeroTier/Tailscale 把几台设备放进同一个虚拟局域网（见第 6 节）。
 - 中继日志会打印 `被控端上线：连接码 XXXXXX`、`控制端配对成功` 等，方便排查。
+- 中继默认监听 `0.0.0.0:9800`，客户端直接填 `公网IP:9800`（或 `域名:9800`）即可。**两台设备不在同一个局域网**时，需要有公网入口：推荐放一台云服务器（或在家用网关做 9800 端口映射，或给设备装 Tailscale 组虚拟局域网），详细步骤见 `docs/公网部署中继.md`。
 
 ### 第 2 步：在被控端开启共享，拿到「连接码 + 密码」
 

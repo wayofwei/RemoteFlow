@@ -1,0 +1,20 @@
+[Unit]
+Description=RemoteFlow Relay Server (RemoteFlow 中继服务器)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# 按实际放置路径修改；relay_server.py 只用 Python 3.8+ 标准库，不需要虚拟环境
+ExecStart=/usr/bin/python3 /opt/remoteflow-relay/relay_server.py --host 0.0.0.0 --port 9800
+Restart=always
+RestartSec=3
+DynamicUser=yes
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
