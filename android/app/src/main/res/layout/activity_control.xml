@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#0B1220"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:background="#0F172A"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
+        android:singleLine="true"
+        android:text="正在连接…"
+        android:textColor="#E2E8F0"
+        android:textSize="13sp" />
+
+    <com.remoteflow.android.RemoteCanvasView
+        android:id="@+id/remoteCanvas"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0F172A"
+        android:orientation="horizontal"
+        android:padding="6dp">
+
+        <Button
+            android:id="@+id/btnBack"
+            style="@style/ToolButton"
+            android:text="返回" />
+
+        <Button
+            android:id="@+id/btnHome"
+            style="@style/ToolButton"
+            android:text="主页" />
+
+        <Button
+            android:id="@+id/btnRecents"
+            style="@style/ToolButton"
+            android:text="多任务" />
+
+        <Button
+            android:id="@+id/btnKeyboard"
+            style="@style/ToolButton"
+            android:text="键盘" />
+
+        <Button
+            android:id="@+id/btnDisconnect"
+            style="@style/ToolButton"
+            android:text="断开" />
+    </LinearLayout>
+</LinearLayout>

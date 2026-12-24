@@ -1,0 +1,13 @@
+# 构建中间产物（不影响源码与 dist 交付物）
+windows/RemoteFlow/bin/
+windows/RemoteFlow/obj/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/*.iml
+android/.idea/
+__pycache__/
+*.pyc
+*.log

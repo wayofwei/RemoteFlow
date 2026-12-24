@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RemoteFlow</string>
+    <string name="accessibility_label">RemoteFlow 远程控制</string>
+    <string name="accessibility_desc">用于 RemoteFlow 被控端注入远程点击、滑动和文字输入。仅在你自己开启屏幕共享后使用。</string>
+</resources>
