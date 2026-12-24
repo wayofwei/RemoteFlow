@@ -148,15 +148,21 @@ class MainActivity : Activity() {
     }
 
     private fun saveRelay(): Boolean {
+        val text = etRelay.text.toString().trim()
+        if (text.isEmpty()) {
+            prefs.edit().remove(KEY_RELAY).apply()
+            toast("已清空中继地址：仅局域网直连")
+            return true
+        }
         return try {
-            val (host, port) = Net.parseHostPort(etRelay.text.toString(), 9800)
-            val text = "$host:$port"
-            prefs.edit().putString(KEY_RELAY, text).apply()
-            etRelay.setText(text)
-            toast("中继服务器已保存：$text")
+            val (host, port) = Net.parseHostPort(text, 9800)
+            val saved = "$host:$port"
+            prefs.edit().putString(KEY_RELAY, saved).apply()
+            etRelay.setText(saved)
+            toast("中继服务器已保存：$saved")
             true
         } catch (t: Throwable) {
-            toast("中继服务器格式错误，例如 192.168.1.5:9800")
+            toast("中继服务器格式错误，例如 192.168.1.5:9800（留空 = 仅局域网直连）")
             false
         }
     }
@@ -164,18 +170,28 @@ class MainActivity : Activity() {
     private fun startShareFlow() {
         if (HostState.running) return
 
-        val (relayHost, relayPort) = try {
-            Net.parseHostPort(etRelay.text.toString(), 9800)
-        } catch (t: Throwable) {
-            toast("请先填写中继服务器地址，例如 192.168.1.5:9800")
-            return
+        val relayText = etRelay.text.toString().trim()
+        var relayHost = ""
+        var relayPort = 0
+        if (relayText.isNotEmpty()) {
+            try {
+                val parsed = Net.parseHostPort(relayText, 9800)
+                relayHost = parsed.first
+                relayPort = parsed.second
+                prefs.edit().putString(KEY_RELAY, "$relayHost:$relayPort").apply()
+            } catch (t: Throwable) {
+                toast("中继服务器格式错误，例如 192.168.1.5:9800；留空则仅局域网直连")
+                return
+            }
+        } else {
+            // 中继留空：不连中继，只开局域网直连（控制端填 本机IP:9900）
+            prefs.edit().remove(KEY_RELAY).apply()
         }
         val pwd = etHostPwd.text.toString().trim()
         if (!isValidPassword(pwd)) {
             toast("连接密码需为 6~12 位字母或数字")
             return
         }
-        prefs.edit().putString(KEY_RELAY, "$relayHost:$relayPort").apply()
         prefs.edit().putString(KEY_PASSWORD, pwd).apply()
 
         if (!RemoteAccessibilityService.isEnabled(this)) {
@@ -235,11 +251,18 @@ class MainActivity : Activity() {
             return
         }
 
-        val (relayHost, relayPort) = try {
-            Net.parseHostPort(etRelay.text.toString(), 9800)
-        } catch (t: Throwable) {
-            toast("中继服务器地址无效")
-            return
+        val relayText = etRelay.text.toString().trim()
+        var relayHost = ""
+        var relayPort = 0
+        if (relayText.isNotEmpty()) {
+            try {
+                val parsed = Net.parseHostPort(relayText, 9800)
+                relayHost = parsed.first
+                relayPort = parsed.second
+            } catch (t: Throwable) {
+                toast("中继服务器地址无效")
+                return
+            }
         }
         val intent = Intent(this, HostService::class.java).apply {
             action = HostService.ACTION_START
@@ -252,7 +275,7 @@ class MainActivity : Activity() {
         }
         try {
             startForegroundService(intent)
-            toast("已开始共享，连接码生成中…")
+            toast(if (relayHost.isEmpty()) "已开始共享（仅局域网直连，不连中继）" else "已开始共享，连接码生成中…")
         } catch (t: Throwable) {
             toast("启动共享失败：${t.message}")
         }

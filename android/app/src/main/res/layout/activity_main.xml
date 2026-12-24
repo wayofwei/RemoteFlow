@@ -58,7 +58,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:hint="例如 192.168.1.5:9800"
+                    android:hint="例如 192.168.1.5:9800（留空=仅局域网直连）"
                     android:inputType="textUri"
                     android:singleLine="true"
                     android:textSize="15sp" />
@@ -76,7 +76,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="填部署 relay_server.py 的电脑地址（IP:端口）；被控端和控制端填同一个。"
+                android:text="填部署 relay_server.py 的电脑地址（IP:端口）；被控端和控制端填同一个。留空 = 不连中继，只开局域网直连。"
                 android:textColor="#94A3B8"
                 android:textSize="11sp" />
         </LinearLayout>

@@ -187,8 +187,8 @@ class HostService : Service() {
             return
         }
 
-        relayHost = intent.getStringExtra(EXTRA_RELAY_HOST) ?: "127.0.0.1"
-        relayPort = intent.getIntExtra(EXTRA_RELAY_PORT, 9800)
+        relayHost = intent.getStringExtra(EXTRA_RELAY_HOST) ?: ""
+        relayPort = intent.getIntExtra(EXTRA_RELAY_PORT, 0)
         directPort = intent.getIntExtra(EXTRA_DIRECT_PORT, 9900)
         synchronized(passwordLock) {
             password = intent.getStringExtra(EXTRA_PASSWORD) ?: ""
@@ -227,8 +227,14 @@ class HostService : Service() {
 
         // 先创建虚拟屏幕，再启动网络
         startCaptureThread()
-        Thread({ networkLoop() }, "rf-relay").start()
         Thread({ directLoop() }, "rf-direct").start()
+        if (relayHost.isNotBlank() && relayPort > 0) {
+            Thread({ networkLoop() }, "rf-relay").start()
+        } else {
+            // 中继留空：不连中继，只开局域网直连（不产生中继重试日志，也不依赖任何服务器）
+            HostState.relayStatus = "仅局域网直连（未配置中继）"
+            HostState.log("未配置中继：仅开启局域网直连")
+        }
         HostState.log("被控服务已启动")
     }
 
