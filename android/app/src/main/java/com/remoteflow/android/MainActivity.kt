@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private val logBuffer = StringBuilder()
     private var lastRunning = false
     private var lastCode = ""
+    private var pendingAccessibilityCheck = false
 
     private val refreshRunnable = object : Runnable {
         override fun run() {
@@ -103,13 +104,7 @@ class MainActivity : Activity() {
         }
         btnStartShare.setOnClickListener { startShareFlow() }
         btnStopShare.setOnClickListener { stopShare() }
-        findViewById<Button>(R.id.btnAccess).setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            } catch (t: Throwable) {
-                toast("无法打开无障碍设置：${t.message}")
-            }
-        }
+        findViewById<Button>(R.id.btnAccess).setOnClickListener { openAccessibilitySettings() }
         findViewById<Button>(R.id.btnConnect).setOnClickListener { connectRemote() }
 
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -142,6 +137,14 @@ class MainActivity : Activity() {
 
     private fun toast(msg: String) {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openAccessibilitySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        } catch (t: Throwable) {
+            toast("无法打开无障碍设置：${t.message}")
+        }
     }
 
     private fun saveRelay(): Boolean {
@@ -179,18 +182,42 @@ class MainActivity : Activity() {
             AlertDialog.Builder(this)
                 .setTitle("需要开启无障碍服务")
                 .setMessage("被控端需要通过「RemoteFlow 无障碍服务」注入远程点击、滑动和文字输入。\n\n请点击「去开启」，在系统设置的无障碍列表中找到 RemoteFlow 并打开，然后返回本页面再点击开始共享。")
-                .setPositiveButton("去开启") { _, _ ->
-                    try {
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    } catch (t: Throwable) {
-                        toast("无法打开无障碍设置：${t.message}")
-                    }
-                }
+                .setPositiveButton("去开启") { _, _ -> openAccessibilitySettings() }
                 .setNegativeButton("取消", null)
                 .show()
             return
         }
 
+        if (RemoteAccessibilityService.instance == null) {
+            // 开关是开的但服务实例还没/没能连上：刚启动进程时可能只是绑定延迟，稍等再判断一次；
+            // 一直为空说明服务已掉线（ColorOS 无障碍列表会提示“此服务出现故障”），需让用户把开关关掉再打开。
+            if (pendingAccessibilityCheck) return
+            pendingAccessibilityCheck = true
+            toast("正在确认无障碍服务连接…")
+            uiHandler.postDelayed({
+                pendingAccessibilityCheck = false
+                if (isFinishing || isDestroyed) return@postDelayed
+                if (RemoteAccessibilityService.instance == null) {
+                    showAccessibilityFaultDialog()
+                } else {
+                    requestScreenCapture()
+                }
+            }, 800)
+            return
+        }
+        requestScreenCapture()
+    }
+
+    private fun showAccessibilityFaultDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("无障碍服务未连接")
+            .setMessage("系统里 RemoteFlow 的无障碍开关虽然是开的，但服务没有真正连上（ColorOS 无障碍列表里常显示“此服务出现故障”），这时控制端只能看屏幕、点不了。\n\n请点击「去无障碍设置」，在“已下载的应用”里找到「RemoteFlow 远程控制」，把开关关掉再重新打开；回到本页看到“无障碍服务：已开启 ✓”后再开始共享。若一直不恢复，重启手机即可。")
+            .setPositiveButton("去无障碍设置") { _, _ -> openAccessibilitySettings() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun requestScreenCapture() {
         val mpm = getSystemService(MediaProjectionManager::class.java)
         try {
             startActivityForResult(mpm.createScreenCaptureIntent(), REQ_PROJECTION)
@@ -295,8 +322,22 @@ class MainActivity : Activity() {
         }
 
         val enabled = RemoteAccessibilityService.isEnabled(this)
-        tvAccess.text = if (enabled) "无障碍服务：已开启 ✓" else "无障碍服务：未开启（无法远程点击/输入）"
-        tvAccess.setTextColor(if (enabled) 0xFF16A34A.toInt() else 0xFFD97706.toInt())
+        val connected = enabled && RemoteAccessibilityService.instance != null
+        when {
+            !enabled -> {
+                tvAccess.text = "无障碍服务：未开启（无法远程点击/输入）"
+                tvAccess.setTextColor(0xFFD97706.toInt())
+            }
+            !connected -> {
+                // 系统开关为开但服务没连上：ColorOS 上常见于服务被清理/掉线后显示“此服务出现故障”
+                tvAccess.text = "无障碍服务：已开启但未连接（系统可能显示“出现故障”，请到无障碍设置关一次再开）"
+                tvAccess.setTextColor(0xFFD97706.toInt())
+            }
+            else -> {
+                tvAccess.text = "无障碍服务：已开启 ✓"
+                tvAccess.setTextColor(0xFF16A34A.toInt())
+            }
+        }
 
         val lines = HostState.pollLogs()
         if (lines.isNotEmpty()) {

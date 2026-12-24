@@ -145,6 +145,9 @@ class HostService : Service() {
     private var gestureMoved = false
     private var mouseDown = false
 
+    @Volatile
+    private var lastAccessibilityLogAt = 0L
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -219,6 +222,7 @@ class HostService : Service() {
         }
         failCount.set(0)
         authLockUntil = 0L
+        lastAccessibilityLogAt = 0L
         HostState.resetForStart()
 
         // 先创建虚拟屏幕，再启动网络
@@ -811,6 +815,22 @@ class HostService : Service() {
     }
 
     // ================= 输入事件 =================
+    /**
+     * 无障碍服务不可用时的日志（5 秒内只记一次，避免每次点按刷屏）。
+     * 区分“没开”与“开关开着但服务已掉线”：后者在 ColorOS 无障碍列表里常见“此服务出现故障”，
+     * 需要用户到系统设置把 RemoteFlow 的开关关掉再打开，服务才会重新绑定。
+     */
+    private fun logAccessibilityUnavailable(what: String) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastAccessibilityLogAt < 5000L) return
+        lastAccessibilityLogAt = now
+        if (RemoteAccessibilityService.isEnabled(this)) {
+            HostState.log("无障碍服务已掉线（系统无障碍列表可能显示“出现故障”），无法$what：请到系统无障碍设置把 RemoteFlow 远程控制 的开关关掉再打开")
+        } else {
+            HostState.log("无障碍服务未开启，无法$what")
+        }
+    }
+
     private fun handleInput(frame: Frame) {
         val p = frame.payload
         when (frame.type) {
@@ -843,7 +863,9 @@ class HostService : Service() {
             MsgType.TEXT_INPUT -> {
                 val text = String(p, Charsets.UTF_8)
                 if (text.isNotEmpty()) {
-                    mainHandler.post { RemoteAccessibilityService.instance?.inputText(text) }
+                    val svc = RemoteAccessibilityService.instance
+                    if (svc == null) logAccessibilityUnavailable("输入文字")
+                    else mainHandler.post { svc.inputText(text) }
                 }
             }
 
@@ -852,7 +874,9 @@ class HostService : Service() {
                     val vk = Proto.readU16(p, 0)
                     val down = (p[4].toInt() and 1) != 0
                     if (vk == 0x08 && down) {
-                        mainHandler.post { RemoteAccessibilityService.instance?.deleteBack() }
+                        val svc = RemoteAccessibilityService.instance
+                        if (svc == null) logAccessibilityUnavailable("删除文字")
+                        else mainHandler.post { svc.deleteBack() }
                     }
                 }
             }
@@ -866,7 +890,9 @@ class HostService : Service() {
                         else -> -1
                     }
                     if (action >= 0) {
-                        mainHandler.post { RemoteAccessibilityService.instance?.globalAction(action) }
+                        val svc = RemoteAccessibilityService.instance
+                        if (svc == null) logAccessibilityUnavailable("执行导航键")
+                        else mainHandler.post { svc.globalAction(action) }
                     }
                 }
             }
@@ -943,7 +969,7 @@ class HostService : Service() {
 
         val svc = RemoteAccessibilityService.instance
         if (svc == null) {
-            HostState.log("无障碍服务未开启，无法注入手势")
+            logAccessibilityUnavailable("注入手势")
             return
         }
         val elapsed = SystemClock.elapsedRealtime() - gestureStart
@@ -960,7 +986,7 @@ class HostService : Service() {
         if (delta == 0 || screenW <= 0 || screenH <= 0) return
         val svc = RemoteAccessibilityService.instance
         if (svc == null) {
-            HostState.log("无障碍服务未开启，无法注入滚轮")
+            logAccessibilityUnavailable("注入滚轮")
             return
         }
         val cx = screenW / 2f

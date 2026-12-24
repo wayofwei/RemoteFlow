@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Path
 import android.os.Bundle
 import android.provider.Settings
@@ -54,6 +55,14 @@ class RemoteAccessibilityService : AccessibilityService() {
         } catch (_: Throwable) {
         }
         HostState.log("无障碍服务已连接")
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        // 仅当系统在设置里把服务关掉，或服务异常掉线（ColorOS 常显示“此服务出现故障”）时触发。
+        // 此时设置里的开关可能仍显示“开启”，但服务已不可用，必须清掉实例避免继续注入失败。
+        if (instance === this) instance = null
+        HostState.log("无障碍服务已断开（需在系统无障碍设置里关闭再重新打开）")
+        return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
